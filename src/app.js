@@ -87,11 +87,11 @@ async function procesarComprobante({ xmlCrudo, tipoDoc, data }) {
     const { raw } = await consultarAutorizacionSRI(clave, data.ambiente);
     const autorizacion = parsearAutorizacion(raw);
 
-    return { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion };
+    return { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion, xmlFirmado };
 }
 
 function responder(res, resultado) {
-    const { ok, etapa, clave, errores, autorizacion } = resultado;
+    const { ok, etapa, clave, errores, autorizacion, xmlFirmado } = resultado;
 
     if (!ok && etapa === 'RECEPCION') {
         return res.status(400).json({ success: false, etapa, errores });
@@ -104,7 +104,8 @@ function responder(res, resultado) {
         numeroAutorizacion: autorizacion.numeroAutorizacion,
         fechaAutorizacion:  autorizacion.fechaAutorizacion,
         ambiente:           autorizacion.ambiente,
-        errores:            autorizacion.mensajes
+        errores:            autorizacion.mensajes,
+        xmlFirmado:         xmlFirmado || null
     });
 }
 
@@ -201,7 +202,7 @@ app.post('/api/v1/nota-credito', async (req, res) => {
         await new Promise(r => setTimeout(r, 3000));
         const { raw } = await consultarAutorizacionSRI(clave, data.ambiente);
         const autorizacion = parsearAutorizacion(raw);
-        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion });
+        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion, xmlFirmado });
     } catch (e) {
         console.error('ERROR NOTA CRÉDITO:', e.message);
         res.status(500).json({ success: false, error: e.message });
@@ -254,7 +255,7 @@ app.post('/api/v1/nota-debito', async (req, res) => {
         await new Promise(r => setTimeout(r, 3000));
         const { raw } = await consultarAutorizacionSRI(clave, data.ambiente);
         const autorizacion = parsearAutorizacion(raw);
-        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion });
+        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion, xmlFirmado });
     } catch (e) {
         console.error('ERROR NOTA DÉBITO:', e.message);
         res.status(500).json({ success: false, error: e.message });
@@ -294,7 +295,7 @@ app.post('/api/v1/guia-remision', async (req, res) => {
         await new Promise(r => setTimeout(r, 3000));
         const { raw } = await consultarAutorizacionSRI(clave, data.ambiente);
         const autorizacion = parsearAutorizacion(raw);
-        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion });
+        responder(res, { ok: autorizacion.estado === 'AUTORIZADO', etapa: 'AUTORIZACION', clave, autorizacion, xmlFirmado });
     } catch (e) {
         console.error('ERROR GUÍA REMISIÓN:', e.message);
         res.status(500).json({ success: false, error: e.message });
