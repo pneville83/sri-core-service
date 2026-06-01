@@ -95,6 +95,13 @@ const crearXmlFactura = (data, claveAcceso) => {
                             `<baseImponible>${fmt(d.total)}</baseImponible>` +
                             `<valor>${fmt(d.ivaValor)}</valor>` +
                         `</impuesto>` +
+                        (d.iceValor ? `<impuesto>` +
+                            `<codigo>3</codigo>` +
+                            `<codigoPorcentaje>${escapeXml(d.iceCodigo)}</codigoPorcentaje>` +
+                            `<tarifa>${fmt(d.iceTarifa)}</tarifa>` +
+                            `<baseImponible>${fmt(d.total)}</baseImponible>` +
+                            `<valor>${fmt(d.iceValor)}</valor>` +
+                        `</impuesto>` : '') +
                     `</impuestos>` +
                 `</detalle>`
             ).join('') +
