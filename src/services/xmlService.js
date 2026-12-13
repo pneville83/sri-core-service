@@ -14,10 +14,6 @@ const escapeXml = (unsafe = '') =>
 
 const fmt = (v, d = 2) => parseFloat(v || 0).toFixed(d);
 
-// ─────────────────────────────────────────────
-// BLOQUE REUTILIZABLE: infoTributaria
-// codDoc: 01=Factura 04=NC 05=ND 06=GR
-// ─────────────────────────────────────────────
 const infoTributaria = (data, claveAcceso, codDoc) =>
     `<infoTributaria>` +
         `<ambiente>${escapeXml(data.ambiente)}</ambiente>` +
@@ -36,7 +32,7 @@ const infoTributaria = (data, claveAcceso, codDoc) =>
     `</infoTributaria>`;
 
 // ─────────────────────────────────────────────
-// 01 · FACTURA
+// 01 · FACTURA (ACTUALIZADA PARA MÚLTIPLES PAGOS)
 // ─────────────────────────────────────────────
 const crearXmlFactura = (data, claveAcceso) => {
     const tipoId = data.comprador.identificacion === '9999999999999'
@@ -68,10 +64,13 @@ const crearXmlFactura = (data, claveAcceso) => {
             `<importeTotal>${fmt(data.importeTotal)}</importeTotal>` +
             `<moneda>DOLAR</moneda>` +
             `<pagos>` +
-                `<pago>` +
-                    `<formaPago>${escapeXml(data.formaPago)}</formaPago>` +
-                    `<total>${fmt(data.importeTotal)}</total>` +
-                `</pago>` +
+                // MAPEO DINÁMICO DE MÚLTIPLES FORMAS DE PAGO
+                data.pagos.map(p => 
+                    `<pago>` +
+                        `<formaPago>${escapeXml(p.formaPago)}</formaPago>` +
+                        `<total>${fmt(p.total)}</total>` +
+                    `</pago>`
+                ).join('') +
             `</pagos>` +
         `</infoFactura>` +
         `<detalles>` +
@@ -111,22 +110,11 @@ const crearXmlFactura = (data, claveAcceso) => {
 
 // ─────────────────────────────────────────────
 // 04 · NOTA DE CRÉDITO
-// Referencia la factura original que se anula/modifica
-//
-// data debe incluir:
-//   comprador         { tipoId, identificacion, razonSocial }
-//   docModificado     { tipoDoc, serie, numero, fechaEmision, autorizacion }
-//   motivo            string
-//   totalSinImpuestos, valorModificacion
-//   impuestos[]       { codigoPorcentaje, baseImponible, valor }
-//   detalles[]        { codigo, descripcion, cantidad, precioUnitario,
-//                       descuento, precioTotalSinImpuesto,
-//                       ivaCodigo, ivaTarifa, ivaValor }
 // ─────────────────────────────────────────────
 const crearXmlNotaCredito = (data, claveAcceso) => {
-    const tipoId = data.comprador.identificacion === '9999999999999'
+    const tipoId = (data.comprador.tipoId || data.comprador.tipo_id) === '9999999999999'
         ? '07'
-        : data.comprador.tipoId;
+        : (data.comprador.tipoId || data.comprador.tipo_id);
 
     return `<notaCredito version="1.0.0">` +
         infoTributaria(data, claveAcceso, '04') +
@@ -134,7 +122,7 @@ const crearXmlNotaCredito = (data, claveAcceso) => {
             `<fechaEmision>${escapeXml(data.fechaEmision)}</fechaEmision>` +
             `<dirEstablecimiento>${escapeXml(data.emisor.direccion)}</dirEstablecimiento>` +
             `<tipoIdentificacionComprador>${escapeXml(tipoId)}</tipoIdentificacionComprador>` +
-            `<razonSocialComprador>${escapeXml(data.comprador.razonSocial)}</razonSocialComprador>` +
+            `<razonSocialComprador>${escapeXml(data.comprador.razonSocial || data.comprador.razon_social)}</razonSocialComprador>` +
             `<identificacionComprador>${escapeXml(data.comprador.identificacion)}</identificacionComprador>` +
             `<obligadoContabilidad>${escapeXml(data.emisor.obligado || 'NO')}</obligadoContabilidad>` +
             `<codDocModificado>${escapeXml(data.docModificado.tipoDoc)}</codDocModificado>` +
@@ -146,7 +134,7 @@ const crearXmlNotaCredito = (data, claveAcceso) => {
             `<totalConImpuestos>` +
                 data.impuestos.map(i =>
                     `<totalImpuesto>` +
-                        `<codigo>2</codigo>` +
+                        `<codigo>${escapeXml(i.codigo || '2')}</codigo>` +
                         `<codigoPorcentaje>${escapeXml(i.codigoPorcentaje)}</codigoPorcentaje>` +
                         `<baseImponible>${fmt(i.baseImponible)}</baseImponible>` +
                         `<valor>${fmt(i.valor)}</valor>` +
@@ -169,9 +157,18 @@ const crearXmlNotaCredito = (data, claveAcceso) => {
                             `<codigo>2</codigo>` +
                             `<codigoPorcentaje>${escapeXml(d.ivaCodigo)}</codigoPorcentaje>` +
                             `<tarifa>${fmt(d.ivaTarifa)}</tarifa>` +
-                            `<baseImponible>${fmt(d.precioTotalSinImpuesto)}</baseImponible>` +
+                            // AJUSTE: Base imponible propia para IVA
+                            `<baseImponible>${fmt(d.baseImponibleIva || d.precioTotalSinImpuesto)}</baseImponible>` +
                             `<valor>${fmt(d.ivaValor)}</valor>` +
                         `</impuesto>` +
+                        (d.iceValor ? `<impuesto>` +
+                            `<codigo>3</codigo>` +
+                            `<codigoPorcentaje>${escapeXml(d.iceCodigo)}</codigoPorcentaje>` +
+                            `<tarifa>${fmt(d.iceTarifa)}</tarifa>` +
+                            // AJUSTE: Base imponible propia para ICE
+                            `<baseImponible>${fmt(d.baseImponibleIce || d.precioTotalSinImpuesto)}</baseImponible>` +
+                            `<valor>${fmt(d.iceValor)}</valor>` +
+                        `</impuesto>` : '') +
                     `</impuestos>` +
                 `</detalle>`
             ).join('') +
@@ -181,15 +178,6 @@ const crearXmlNotaCredito = (data, claveAcceso) => {
 
 // ─────────────────────────────────────────────
 // 05 · NOTA DE DÉBITO
-// Cargos adicionales sobre una factura ya emitida
-//
-// data debe incluir:
-//   comprador         { tipoId, identificacion, razonSocial }
-//   docModificado     { tipoDoc, numero, fechaEmision }
-//   motivo            string
-//   totalSinImpuestos, valorTotal
-//   impuestos[]       { codigoPorcentaje, baseImponible, valor }
-//   motivos[]         { descripcion, valor }  — cargos individuales
 // ─────────────────────────────────────────────
 const crearXmlNotaDebito = (data, claveAcceso) => {
     const tipoId = data.comprador.identificacion === '9999999999999'
@@ -243,19 +231,6 @@ const crearXmlNotaDebito = (data, claveAcceso) => {
 
 // ─────────────────────────────────────────────
 // 06 · GUÍA DE REMISIÓN
-// Acompaña el traslado de mercadería
-//
-// data debe incluir:
-//   transportista    { tipoId, identificacion, razonSocial, placa }
-//   fechaIniTransporte, fechaFinTransporte
-//   dirPartida
-//   destinatarios[]  {
-//     tipoId, identificacion, razonSocial, direccion,
-//     motivoTraslado, docAduaneroUnico?,
-//     codEstabDestino, ruta, codDocSustento, numDocSustento,
-//     fechaEmisionDocSustento,
-//     detalles[] { codigoPrincipal, descripcion, cantidad, unidadMedida }
-//   }
 // ─────────────────────────────────────────────
 const crearXmlGuiaRemision = (data, claveAcceso) =>
     `<guiaRemision version="1.1.0">` +

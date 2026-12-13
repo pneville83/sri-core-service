@@ -279,6 +279,7 @@ app.post('/api/v1/guia-remision', async (req, res) => {
             ambiente: data.ambiente, serie: data.emisor.estab + data.emisor.ptoEmi,
             secuencial: data.secuencial, codigoNumerico: '12345678', emision: '1'
         });
+
         const xmlFinal = crearXmlGuiaRemision(data, clave);
         const p12Buffer = Buffer.from(data.p12Base64, 'base64');
         const xmlFirmado = await firmarXml(xmlFinal, p12Buffer, data.p12Password);
